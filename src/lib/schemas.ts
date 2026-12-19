@@ -8,3 +8,7 @@ export const receiptFormSchema = z.object({
   currency: z.enum(CURRENCIES),
   category: z.enum(CATEGORIES),
 });
+
+export const storedReceiptsSchema = z.array(
+  receiptFormSchema.extend({ id: z.number().int() })
+);
