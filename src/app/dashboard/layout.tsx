@@ -1,5 +1,6 @@
 import Link from "next/link";
 import NavLink from "@/components/nav-link";
+import { ReceiptsProvider } from "@/components/receipts-provider";
 
 const links = [
   { href: "/dashboard", label: "Overview" },
@@ -18,7 +19,9 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
           ))}
         </nav>
       </aside>
-      <main className="flex-1 p-6 md:p-10">{children}</main>
+      <main className="flex-1 p-6 md:p-10">
+        <ReceiptsProvider>{children}</ReceiptsProvider>
+      </main>
     </div>
   );
 }
