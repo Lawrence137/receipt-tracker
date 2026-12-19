@@ -5,6 +5,9 @@ import { createWorker } from "tesseract.js";
 import { CATEGORIES, CURRENCIES } from "@/lib/types";
 import { parseReceiptText } from "@/lib/parse-receipt";
 import { receiptFormSchema } from "@/lib/schemas";
+import { useRouter } from "next/navigation";
+import { useReceipts } from "@/components/receipts-provider";
+import { guessCategory } from "@/lib/categorize";
 
 type Status = "idle" | "reading" | "done" | "error";
 const MAX_BYTES = 10 * 1024 * 1024; // 10 MB
@@ -24,7 +27,9 @@ export default function UploadForm() {
     category: "Other",
   });
   const [errors, setErrors] = useState<Record<string, string>>({});
-  const [saved, setSaved] = useState<unknown>(null);
+  const router = useRouter();
+  const { add } = useReceipts();  
+  const [saving, setSaving] = useState(false);
 
   // Free the preview image from memory when it changes or the page unmounts
   useEffect(() => {
@@ -37,7 +42,6 @@ export default function UploadForm() {
     const file = e.target.files?.[0];
     if (!file) return;
 
-    setSaved(null);
     setErrors({});
 
     if (!file.type.startsWith("image/")) {
@@ -66,7 +70,7 @@ export default function UploadForm() {
       await worker.terminate();
 
       const parsed = parseReceiptText(data.text);
-      setForm((f) => ({ ...f, ...parsed }));
+      setForm((f) => ({ ...f, ...parsed, category: guessCategory(parsed.merchant) }));
       setStatus("done");
     } catch {
       setStatus("error");
@@ -79,24 +83,31 @@ export default function UploadForm() {
       setForm((f) => ({ ...f, [field]: e.target.value }));
   }
 
-  function handleSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const result = receiptFormSchema.safeParse(form);
+async function handleSubmit(e: React.FormEvent) {
+  e.preventDefault();
+  const result = receiptFormSchema.safeParse(form);
 
-    if (!result.success) {
-      const fieldErrors: Record<string, string> = {};
-      for (const issue of result.error.issues) {
-        const key = String(issue.path[0]);
-        if (!fieldErrors[key]) fieldErrors[key] = issue.message;
-      }
-      setErrors(fieldErrors);
-      setSaved(null);
-      return;
+  if (!result.success) {
+    const fieldErrors: Record<string, string> = {};
+    for (const issue of result.error.issues) {
+      const key = String(issue.path[0]);
+      if (!fieldErrors[key]) fieldErrors[key] = issue.message;
     }
-
-    setErrors({});
-    setSaved(result.data); // Later this becomes a database insert
+    setErrors(fieldErrors);
+    return;
   }
+
+  setErrors({});
+  setSaving(true);
+  try {
+    await add(result.data);
+    router.push("/dashboard/receipts");
+  } catch {
+    setStatus("error");
+    setMessage("Couldn't save the receipt. Please try again.");
+    setSaving(false);
+  }
+}
 
   return (
     <div className="mt-6 grid max-w-4xl gap-6 md:grid-cols-2">
@@ -162,16 +173,15 @@ export default function UploadForm() {
             {CATEGORIES.map((c) => <option key={c}>{c}</option>)}
           </select>
         </div>
-        <button type="submit" className="w-full rounded-lg bg-emerald-600 py-2.5 font-medium text-white hover:bg-emerald-700">
-          Save receipt
-        </button>
+<button
+  type="submit"
+  disabled={saving}
+  className="w-full rounded-lg bg-emerald-600 py-2.5 font-medium text-white hover:bg-emerald-700 disabled:opacity-50"
+>
+  {saving ? "Saving..." : "Save receipt"}
+</button>
 
-        {saved !== null && (
-          <div className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">
-            <p className="font-medium">Validated. Not saved anywhere yet (no database).</p>
-            <pre className="mt-2 overflow-x-auto text-xs">{JSON.stringify(saved, null, 2)}</pre>
-          </div>
-        )}
+
       </form>
     </div>
   );
