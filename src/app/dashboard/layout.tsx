@@ -6,6 +6,7 @@ const links = [
   { href: "/dashboard", label: "Overview" },
   { href: "/dashboard/receipts", label: "Receipts" },
   { href: "/dashboard/upload", label: "Upload" },
+  { href: "/dashboard/settings", label: "Settings" },
 ];
 
 export default function DashboardLayout({ children }: { children: React.ReactNode }) {

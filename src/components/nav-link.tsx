@@ -5,7 +5,7 @@ import { usePathname } from "next/navigation";
 
 export default function NavLink({ href, label }: { href: string; label: string }) {
   const pathname = usePathname();
-  const active = pathname === href;
+  const active = href === "/dashboard" ? pathname === href : pathname.startsWith(href);
 
   return (
     <Link
