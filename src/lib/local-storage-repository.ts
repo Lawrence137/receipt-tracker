@@ -36,7 +36,22 @@ export const localStorageRepository: ReceiptRepository = {
     write([created, ...rows]);
     return created;
   },
+  async update(id, input) {
+    const rows = read();
+    const index = rows.findIndex((r) => r.id === id);
+    if (index === -1) throw new Error("Receipt not found");
+    const updated: Receipt = { id, ...input };
+    rows[index] = updated;
+    write(rows);
+    return updated;
+  },
   async remove(id) {
     write(read().filter((r) => r.id !== id));
+  },
+  async reset() {
+    write(mockReceipts);
+  },
+  async clear() {
+    write([]);
   },
 };
