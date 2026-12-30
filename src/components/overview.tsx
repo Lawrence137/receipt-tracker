@@ -4,6 +4,7 @@ import Link from "next/link";
 import { CATEGORIES } from "@/lib/types";
 import { formatMoney } from "@/lib/format";
 import { useReceipts } from "@/components/receipts-provider";
+import MonthlyChart from "@/components/monthly-chart";
 
 export default function Overview() {
   const { receipts, loaded } = useReceipts();
@@ -73,6 +74,7 @@ export default function Overview() {
           </p>
         )}
       </div>
+      <MonthlyChart receipts={receipts} />
     </>
   );
 }
