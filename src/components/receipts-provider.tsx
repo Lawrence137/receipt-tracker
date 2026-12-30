@@ -9,7 +9,10 @@ type ReceiptsContextValue = {
   receipts: Receipt[];
   loaded: boolean;
   add: (input: NewReceipt) => Promise<Receipt>;
+  update: (id: number, input: NewReceipt) => Promise<Receipt>;
   remove: (id: number) => Promise<void>;
+  reset: () => Promise<void>;
+  clear: () => Promise<void>;
 };
 
 const ReceiptsContext = createContext<ReceiptsContextValue | null>(null);
@@ -41,12 +44,32 @@ export function ReceiptsProvider({ children }: { children: React.ReactNode }) {
     return created;
   }, []);
 
+  const update = useCallback(async (id: number, input: NewReceipt) => {
+    const updated = await repository.update(id, input);
+    setReceipts((prev) => prev.map((r) => (r.id === id ? updated : r)).sort(byDateDesc));
+    return updated;
+  }, []);
+
   const remove = useCallback(async (id: number) => {
     await repository.remove(id);
     setReceipts((prev) => prev.filter((r) => r.id !== id));
   }, []);
 
-  const value = useMemo(() => ({ receipts, loaded, add, remove }), [receipts, loaded, add, remove]);
+  const reset = useCallback(async () => {
+    await repository.reset();
+    const rows = await repository.list();
+    setReceipts([...rows].sort(byDateDesc));
+  }, []);
+
+  const clear = useCallback(async () => {
+    await repository.clear();
+    setReceipts([]);
+  }, []);
+
+  const value = useMemo(
+    () => ({ receipts, loaded, add, update, remove, reset, clear }),
+    [receipts, loaded, add, update, remove, reset, clear]
+  );
 
   return <ReceiptsContext.Provider value={value}>{children}</ReceiptsContext.Provider>;
 }
