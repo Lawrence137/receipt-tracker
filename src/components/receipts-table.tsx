@@ -1,31 +1,47 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { CATEGORIES, type Category } from "@/lib/types";
 import { formatMoney } from "@/lib/format";
 import { downloadCsv, toCsv } from "@/lib/csv";
 import { totalsByCurrency } from "@/lib/totals";
 import { useReceipts } from "@/components/receipts-provider";
 
+const fieldClass = "rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm";
+
 export default function ReceiptsTable() {
   const { receipts, loaded, remove } = useReceipts();
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<"All" | Category>("All");
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
   const [error, setError] = useState("");
+
+  const filtersActive = query !== "" || category !== "All" || from !== "" || to !== "";
 
   const filtered = useMemo(() => {
     const q = query.trim().toLowerCase();
     return receipts.filter(
       (r) =>
         (category === "All" || r.category === category) &&
-        r.merchant.toLowerCase().includes(q)
+        r.merchant.toLowerCase().includes(q) &&
+        (!from || r.date >= from) &&
+        (!to || r.date <= to)
     );
-  }, [receipts, query, category]);
+  }, [receipts, query, category, from, to]);
 
   const totalText =
     Object.entries(totalsByCurrency(filtered))
       .map(([currency, amount]) => formatMoney(amount, currency))
       .join(" · ") || "no total";
+
+  function clearFilters() {
+    setQuery("");
+    setCategory("All");
+    setFrom("");
+    setTo("");
+  }
 
   async function handleDelete(id: number, merchant: string) {
     if (!window.confirm(`Delete the receipt from ${merchant}?`)) return;
@@ -41,25 +57,50 @@ export default function ReceiptsTable() {
 
   return (
     <div className="mt-6">
-      <div className="flex flex-col gap-3 sm:flex-row sm:items-center">
+      <div className="flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-end">
         <input
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           placeholder="Search merchant..."
           aria-label="Search merchant"
-          className="w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm sm:max-w-xs"
+          className={`${fieldClass} w-full sm:max-w-xs`}
         />
         <select
           value={category}
           onChange={(e) => setCategory(e.target.value as "All" | Category)}
           aria-label="Filter by category"
-          className="rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm"
+          className={fieldClass}
         >
           <option value="All">All categories</option>
           {CATEGORIES.map((c) => (
             <option key={c} value={c}>{c}</option>
           ))}
         </select>
+        <label className="text-xs text-slate-500">
+          From
+          <input
+            type="date"
+            value={from}
+            max={to || undefined}
+            onChange={(e) => setFrom(e.target.value)}
+            className={`${fieldClass} mt-1 block`}
+          />
+        </label>
+        <label className="text-xs text-slate-500">
+          To
+          <input
+            type="date"
+            value={to}
+            min={from || undefined}
+            onChange={(e) => setTo(e.target.value)}
+            className={`${fieldClass} mt-1 block`}
+          />
+        </label>
+        {filtersActive && (
+          <button onClick={clearFilters} className="py-2 text-sm font-medium text-slate-600 hover:underline">
+            Clear filters
+          </button>
+        )}
         <button
           onClick={() => downloadCsv("risiti-expenses.csv", toCsv(filtered))}
           disabled={filtered.length === 0}
@@ -96,7 +137,13 @@ export default function ReceiptsTable() {
                   <td className="px-4 py-3">{r.date}</td>
                   <td className="px-4 py-3">{r.category}</td>
                   <td className="px-4 py-3 text-right">{formatMoney(r.amount, r.currency)}</td>
-                  <td className="px-4 py-3 text-right">
+                  <td className="space-x-3 whitespace-nowrap px-4 py-3 text-right">
+                    <Link
+                      href={`/dashboard/receipts/${r.id}/edit`}
+                      className="text-xs font-medium text-emerald-700 hover:underline"
+                    >
+                      Edit
+                    </Link>
                     <button
                       onClick={() => handleDelete(r.id, r.merchant)}
                       className="text-xs font-medium text-red-600 hover:underline"
