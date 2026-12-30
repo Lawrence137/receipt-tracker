@@ -13,12 +13,20 @@ export function toCsv(rows: Receipt[]) {
   return [header, ...body].map((row) => row.map(escapeCell).join(",")).join("\n");
 }
 
-export function downloadCsv(filename: string, csv: string) {
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+function downloadFile(filename: string, content: string, mime: string) {
+  const blob = new Blob([content], { type: mime });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = filename;
   link.click();
   URL.revokeObjectURL(url);
+}
+
+export function downloadCsv(filename: string, csv: string) {
+  downloadFile(filename, csv, "text/csv;charset=utf-8;");
+}
+
+export function downloadJson(filename: string, data: unknown) {
+  downloadFile(filename, JSON.stringify(data, null, 2), "application/json");
 }
